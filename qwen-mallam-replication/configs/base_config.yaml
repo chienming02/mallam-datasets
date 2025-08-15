@@ -1,0 +1,198 @@
+# Base configuration for Qwen-MaLLaM training
+# Following MaLLaM approach with Qwen models
+
+# Model Configuration
+model:
+  base_model: "Qwen/Qwen2-0.5B"  # Can be changed to Qwen2-1.5B
+  use_mallam_tokenizer: true
+  tokenizer_path: "malaysia-ai/bpe-tokenizer"
+  vocab_size_padding: 64  # Pad vocab to multiple of this
+  
+# Data Configuration  
+data:
+  max_seq_length: 4096
+  batch_size: 24
+  num_workers: 4
+  shuffle: true
+  seed: 42
+  cache_dir: "./cache"
+  streaming: true
+  preprocessing_num_workers: 4
+  
+  # Dataset paths
+  mosaic_combined_path: "malaysia-ai/mosaic-combine-all"
+  local_dataset_path: null  # Set if using local MDS files
+  
+  # Data splits (for validation)
+  train_split: 0.95
+  val_split: 0.05
+  
+  # Preprocessing parameters (MaLLaM approach)
+  dedup_threshold: 0.95
+  max_consecutive_newlines: 6
+  remove_html_errors: true
+
+# Training Configuration (MaLLaM hyperparameters)
+training:
+  # Optimizer
+  optimizer: "adamw"
+  learning_rate: 1.0e-4
+  weight_decay: 0.1
+  adam_beta1: 0.9
+  adam_beta2: 0.95
+  adam_epsilon: 1.0e-8
+  
+  # Scheduler
+  scheduler_type: "warmup_decay"  # DeepSpeed WarmupDecayLR
+  warmup_steps: 2000
+  warmup_min_lr: 1.0e-7
+  warmup_max_lr: 1.0e-4
+  min_lr_ratio: 0.1
+  
+  # Training steps
+  total_steps: 100000
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: true
+  gradient_clipping: 1.0
+  
+  # Logging and saving
+  logging_steps: 10
+  save_steps: 1000
+  eval_steps: 5000
+  save_total_limit: 5
+  
+  # Precision
+  bf16: true
+  fp16: false
+  tf32: true
+
+# DeepSpeed Configuration
+deepspeed:
+  enabled: true
+  stage: 3  # ZeRO Stage 3
+  offload_optimizer: true
+  offload_param: true
+  cpu_offload: true
+  pin_memory: true
+  overlap_comm: true
+  contiguous_gradients: true
+  reduce_bucket_size: 1.0e9
+  stage3_prefetch_bucket_size: 9.4e8
+  stage3_param_persistence_threshold: 1.0e5
+  stage3_max_live_parameters: 1.0e9
+  stage3_max_reuse_distance: 1.0e9
+  stage3_gather_16bit_weights_on_model_save: true
+
+# Model-specific configurations
+model1_baseline:
+  evaluate_only: true
+  num_shots: 0  # Zero-shot evaluation
+  batch_size: 8
+  max_generation_length: 100
+  temperature: 0.7
+  top_p: 0.9
+
+model2_reset_weights:
+  reset_weights: true
+  init_std: 0.02
+  total_steps: 100000
+  learning_rate: 1.0e-4
+  loss_spike_threshold: 2.0
+  max_loss_spikes: 3
+
+model3_continued:
+  freeze_early_layers: true
+  num_layers_to_freeze: 4
+  unfreeze_step: 5000
+  use_layer_wise_lr: true
+  layer_decay: 0.95
+  learning_rate: 5.0e-5  # Lower for continued training
+  total_steps: 50000
+  
+# Evaluation Configuration
+evaluation:
+  # MalayMMLU settings
+  malaymmlu:
+    enabled: true
+    tasks: ["all"]  # or specific tasks
+    num_shots: 0
+    batch_size: 4
+    max_length: 2048
+    
+  # Perplexity evaluation
+  perplexity:
+    enabled: true
+    num_samples: 1000
+    max_length: 2048
+    
+  # Generation quality
+  generation:
+    enabled: true
+    num_samples: 50
+    max_new_tokens: 100
+    temperature: 0.7
+    top_p: 0.9
+    do_sample: true
+
+# Hardware Configuration
+hardware:
+  device: "cuda"  # or "cpu"
+  num_gpus: 1
+  gpu_memory_limit: null  # Set if need to limit GPU memory
+  enable_tf32: true
+  enable_cuda_graphs: false
+  
+# Monitoring
+monitoring:
+  use_wandb: true
+  wandb_project: "qwen-mallam-replication"
+  wandb_entity: null  # Set your WandB entity
+  wandb_run_name: null  # Auto-generated if not set
+  
+  use_tensorboard: false
+  tensorboard_dir: "./tensorboard"
+  
+  # Metrics to track
+  track_metrics:
+    - "loss"
+    - "learning_rate"
+    - "gradient_norm"
+    - "perplexity"
+    - "malaymmlu_accuracy"
+
+# Output paths
+output:
+  model_dir: "./models"
+  results_dir: "./results"
+  logs_dir: "./logs"
+  checkpoints_dir: "./checkpoints"
+
+# Deployment Configuration
+deployment:
+  ftp_server: null  # Set your FTP server
+  ftp_username: null
+  ftp_password: null
+  ftp_remote_dir: "/models"
+  
+  # B200s server specific
+  b200s_config:
+    host: null  # Set B200s host
+    port: 22
+    username: null
+    key_file: null  # Path to SSH key
+    remote_dir: "/workspace/models"
+
+# Error handling
+error_handling:
+  max_retries: 3
+  retry_delay: 60  # seconds
+  save_on_error: true
+  resume_from_checkpoint: true
+  checkpoint_recovery_mode: "latest"  # or "best"
+
+# Experimental features
+experimental:
+  use_flash_attention: false
+  use_xformers: false
+  use_torch_compile: false
+  compile_mode: "default"  # or "reduce-overhead" or "max-autotune"
